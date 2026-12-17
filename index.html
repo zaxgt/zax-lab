@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gravity Thread · One switch. Two orbits.</title>
+<style>
+*{box-sizing:border-box}body{--a:#9dfafb;margin:0;color:#f5f5f7;background:#101114;font:15px/1.5 system-ui,sans-serif}
+main{width:min(1160px,93%);margin:0 auto 32px}header,.row,footer{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header{height:82px;border-bottom:1px solid #ffffff20}header strong{letter-spacing:-1px;font-size:23px}
+em{display:inline-block;width:17px;height:20px;background:var(--a);border-radius:60% 10%;margin:0 12px 0 3px;box-shadow:-5px 0 0 #ffffff60}
+a{color:inherit;text-decoration:none}a:hover{color:var(--a)}h1{font-size:clamp(26px,3.8vw,48px);letter-spacing:-.05em;line-height:1.04;margin:36px 0 27px}
+article{display:grid;grid-template-columns:minmax(0,1fr) 310px;gap:20px;align-items:start}
+section,aside{background:#1b1c21;border:1px solid #ffffff16;border-radius:20px;overflow:hidden}
+section{min-height:470px;display:grid;align-content:center;justify-items:center;padding:24px}
+aside{padding:22px;display:grid;gap:17px}small,footer,header a{color:#acafba;font-size:13px}footer{margin-top:20px}footer span{max-width:85%}
+button,input,textarea,select{font:inherit;color:inherit;accent-color:var(--a);min-width:0}button,select,input:not([type=range],[type=checkbox],[type=file]),textarea{background:#272931;border:1px solid #ffffff1e;border-radius:10px;padding:10px 12px}
+button{font-weight:600;cursor:pointer}button:hover,select:hover{border-color:var(--a)}button:active{transform:translateY(1px)}button:disabled{opacity:.42;cursor:default}
+.primary,button[aria-pressed=true]{background:var(--a);color:#111319}input,textarea,select{width:100%}input[type=checkbox]{width:auto}input[type=color]{height:47px}input[type=range]{margin:12px 0 0}label{font-size:14px;display:block}label>input:not([type=checkbox]),label>select{margin-top:7px}output{color:var(--a);float:right}
+.row>*{flex:1}canvas,svg{max-width:100%;height:auto;display:block}textarea{resize:vertical;min-height:95px;font:14px/1.55 monospace}#msg{overflow-wrap:anywhere}input[type=file]{font-size:13px}::file-selector-button{background:#373945;border:0;border-radius:7px;padding:10px;color:white;cursor:pointer;margin-right:10px}
+@media(max-width:760px){article{grid-template-columns:1fr}section{min-height:0;padding:14px}header{height:64px}h1{margin:22px 0}aside{padding:16px}footer{align-items:flex-start}}
+section{background:#070921;padding:0;min-height:0}canvas{touch-action:none;width:min(100%,69vh);cursor:pointer}b{display:block;color:var(--a);font:32px monospace}p,h2{margin:0}p{color:#c4c6d9}kbd{border:1px solid #fff4;padding:2px 6px;border-radius:4px}
+</style>
+<main><header><strong><em></em>Gravity Thread</strong><a href="https://github.com/zaxgt/zax-lab">Source ↗</a></header>
+<h1>One switch. Two orbits.</h1>
+<article><section><canvas id="sky" width="900" height="900" aria-label="Two orbital tracks encircling a glowing star"></canvas></section><aside><div class="row"><label>SCORE<b id="score">0000</b></label><label>BEST<b id="best"></b></label></div><button id="action" class="primary">Launch ↗</button><button id="pause" disabled>Pause</button><h2>Flight manual</h2><p>Tap the arena or press <kbd>Space</kbd> to jump between rings. Pass the coral gates on the open track.</p><p>Catch gold sparks for bonus points. Chain catches to build a ×5 multiplier.</p><small role="status" id="msg"></small></aside></article>
+<footer><span>Space or tap switches lanes. P pauses and resumes. Best scores stay on your device.</span><a href="https://github.com/zaxgt">zaxgt ↗</a></footer></main>
+<script>
+'use strict'
+const $=id=>document.getElementById(id)
+const say=text=>$('msg').textContent=text
+function save(blob,ext){
+ const a=document.createElement('a')
+ a.href=URL.createObjectURL(blob);a.download='gravity-thread.'+ext;a.click()
+ setTimeout(()=>URL.revokeObjectURL(a.href),30000)
+}
+function png(canvas){canvas.toBlob(blob=>blob?save(blob,'png'):say('Export failed. Try a smaller image.'))}
+
+const field=$('sky'),g=field.getContext('2d')
+const {sin,cos,PI}=Math,T=2*PI
+let best=0
+try{best=Number(localStorage.getItem('thread-best'))||0}catch{}
+let mode='ready',angle=0,radius=223,target=223,score=0,streak=0,time=0,next=0,last=0,flash=0
+let gates=[],trail=[],dust=[]
+const gold='#ffc655',red='#ff5276',blue='#89faff'
+function refresh(){
+ $('score').textContent=String(score).padStart(4,'0')
+ $('best').textContent=String(Math.max(score,best)).padStart(4,'0')
+ $('action').textContent=({ready:'Launch ↗',lost:'Retry ↻',active:'Switch orbit',paused:'Resume'})[mode]
+ $('pause').disabled=mode!=='active'
+}
+function add(){
+ const side=Math.random()<.5?223:337
+ gates.push({pos:next,side,passed:false})
+ next+=1.24+Math.random()*.56
+}
+function start(){
+ mode='active';angle=0;target=radius=223;score=streak=time=flash=0
+ gates=[];trail=[];dust=[];next=2.35
+ while(next<T-.35)add()
+ say('Stay clear of pink gates.');refresh()
+}
+function act(){
+ if(mode==='paused'){mode='active';refresh()}
+ else if(mode!=='active')start()
+ else target=560-target
+}
+function pause(){if(mode==='active'){mode='paused';refresh()}}
+$('action').onclick=act;$('pause').onclick=pause
+field.onpointerdown=e=>{e.preventDefault();act()}
+document.addEventListener('keydown',e=>{
+ if(e.code==='Space'){e.preventDefault();if(!e.repeat)act()}
+ if(e.code==='KeyP'&&!e.repeat){if(mode==='paused')act();else pause()}
+})
+document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()})
+function point(a,r){return [cos(a-PI/2)*r,sin(a-PI/2)*r]}
+function burst(col,n){
+ const [x,y]=point(angle,radius)
+ for(let i=0;i<n;i++)dust.push({x,y,vx:Math.random()*430-215,vy:Math.random()*430-215,age:.55,col})
+}
+function step(dt){
+ if(mode==='paused')return
+ dust=dust.filter(p=>{p.age-=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;return p.age>0})
+ flash=Math.max(0,flash-dt)
+ if(mode!=='active')return
+ time+=dt
+ const velocity=Math.min(3.2,1.3+time*.045)
+ angle+=dt*velocity
+ radius+=Math.sign(target-radius)*Math.min(Math.abs(target-radius),dt*820)
+ trail.unshift(point(angle,radius));trail.length=Math.min(42,trail.length)
+ while(next<angle+T-.44)add()
+ gates=gates.filter(o=>o.pos>angle-.33)
+ for(const gate of gates){
+  const gap=gate.pos-angle
+  if(Math.abs(gap)<.112&&Math.abs(radius-gate.side)<28){
+   mode='lost';flash=.26;burst(red,55)
+   best=Math.max(score,best)
+   try{localStorage.setItem('thread-best',best)}catch{}
+   say('Flight ended after '+time.toFixed(1)+' seconds.');refresh();return
+  }
+  if(!gate.passed&&gap<=0){
+   gate.passed=true;score+=10
+   if(Math.abs(radius-(560-gate.side))<21){
+    streak=Math.min(5,streak+1);score+=5*streak;burst(gold,15)
+   }else streak=0
+   say('×'+Math.max(1,streak)+' bonus · '+velocity.toFixed(1)+' rad/s');refresh()
+  }
+ }
+}
+function arc(x,y,r,color,width=0,a=0,b=T){
+ g.beginPath();g.arc(x,y,r,a,b)
+ if(width){g.strokeStyle=color;g.lineWidth=width;g.stroke()}else{g.fillStyle=color;g.fill()}
+}
+function frame(now){
+ let dt=Math.min(.06,(now-last)/1000);last=now
+ while(dt>0){const sub=Math.min(dt,.009);step(sub);dt-=sub}
+ g.save();g.translate(450,450)
+ g.fillStyle='#070921';g.fillRect(-450,-450,900,900)
+ for(let i=0;i<470;i++){
+  g.globalAlpha=.4+.32*sin(i+now/900)
+  arc(sin(i*728.13)*443,cos(i*42.9)*449,1+i%3*.45,'#9cc0ff')
+ }
+ g.globalAlpha=1
+ const haze=g.createRadialGradient(0,0,49,0,0,405)
+ haze.addColorStop(0,'#6634c7');haze.addColorStop(.58,'#29196588');haze.addColorStop(1,'#0e133000')
+ arc(0,0,405,haze)
+ for(const r of [223,337]){
+  arc(0,0,r,'#6477bd66',3)
+  for(let i=0;i<60;i++)arc(0,0,r+13,'#c7cdff77',2,i*T/60,i*T/60+.008)
+ }
+ g.lineCap='round'
+ for(let i=0;i<16;i++){
+  g.beginPath();g.ellipse(0,0,145-i*3,71+i*2,i*.14+now*.00035,0,T)
+  g.lineWidth=2;g.strokeStyle='#c89cff66';g.stroke()
+ }
+ arc(0,0,87,'#0c0c25')
+ for(const o of gates){
+  if(o.passed&&angle-o.pos>.12)continue
+  const p=o.pos-PI/2
+  g.shadowColor=red;g.shadowBlur=22
+  arc(0,0,o.side,red,28,p-.07,p+.07)
+  arc(0,0,o.side,'#ffe8ef',4,p-.06,p+.06)
+  if(!o.passed){g.shadowColor=gold;arc(...point(o.pos,560-o.side),10,gold)}
+  g.shadowBlur=0
+ }
+ for(const p of dust){g.globalAlpha=p.age/.55;arc(p.x,p.y,4,p.col)}
+ trail.forEach(([x,y],i)=>{g.globalAlpha=(1-i/42)*.65;arc(x,y,13-i*.29,blue)})
+ g.globalAlpha=1;g.shadowBlur=26;g.shadowColor=blue
+ arc(...point(angle,radius),17,blue);arc(...point(angle,radius),9,'white');g.shadowBlur=0
+ g.textAlign='center';g.fillStyle='white';g.font='bold 34px monospace'
+ g.fillText(mode==='active'?score:mode==='lost'?'LOST':mode==='ready'?'TAP':'PAUSE',0,11)
+ if(flash>0){g.fillStyle='rgba(255,60,90,'+flash+')';g.fillRect(-450,-450,900,900)}
+ g.restore();requestAnimationFrame(frame)
+}
+gates=[{pos:1.75,side:223},{pos:3.32,side:337},{pos:5,side:223}]
+refresh();requestAnimationFrame(frame)
+</script></html>
